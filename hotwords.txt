@@ -1,0 +1,5 @@
+# 热词纠错表：每行一个 "错词=正确词"，转录后自动替换
+# 例：
+# 风水影=发明
+# s rorobic=Anthropic
+# jack clock=Jack Clark

@@ -1,0 +1,20 @@
+# Web 后端
+fastapi
+uvicorn[standard]
+python-multipart
+
+# 字幕转录(本地兜底) + 节拍卡点 + 图像
+funasr
+torch
+torchaudio
+librosa
+pillow
+numpy
+
+# 云字幕(阿里云百炼 Qwen3-ASR)
+dashscope
+
+# 说明：
+# - 视频处理需要 ffmpeg。HDR(iPhone HLG)→SDR 需要带 zscale 的完整版 ffmpeg，
+#   放到 bin/ffmpeg（见 README「安装」）。
+# - playwright 仅秋芝风格图示卡历史功能用到，矩阵混剪工具不强依赖，可不装。

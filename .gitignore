@@ -1,0 +1,28 @@
+# 密钥/口令 —— 绝不上传
+.env
+
+# 素材与产物(大文件/隐私) —— 不上传
+input/
+output/
+work_sdr/
+work*/
+*.mp4
+*.mov
+*.MOV
+*.m4v
+*.mp3
+*.m4a
+*.wav
+
+# 下载的完整版 ffmpeg(自行下载)
+bin/
+
+# 运行时/缓存
+config.json
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+
+# 测试抽帧
+work_*

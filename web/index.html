@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>矩阵混剪工具</title>
+<style>
+ :root{--bg:#0f1117;--card:#1a1d28;--line:#2a2e3d;--txt:#e8e9f0;--sub:#9aa0b4;--acc:#ffd400;--acc2:#6c8cff;}
+ *{box-sizing:border-box;margin:0;padding:0;}
+ body{background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif;padding:32px;max-width:1180px;margin:0 auto;}
+ h1{font-size:26px;} .sub{color:var(--sub);margin:4px 0 26px;font-size:14px;}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:26px;}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;}
+ .card h3{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+ .cnt{background:var(--acc);color:#000;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700;}
+ .files{font-size:12px;color:var(--sub);max-height:80px;overflow:auto;margin:8px 0;line-height:1.6;}
+ .btn{background:var(--acc2);color:#fff;border:0;border-radius:9px;padding:7px 11px;font-size:13px;cursor:pointer;font-weight:600;}
+ .btn:hover{opacity:.9;} .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub);}
+ .btn.big{background:var(--acc);color:#000;font-size:16px;padding:13px 26px;border-radius:11px;}
+ .btn:disabled{opacity:.5;cursor:not-allowed;}
+ .lbl{display:block;border:1px dashed var(--line);color:var(--sub);border-radius:9px;padding:8px;font-size:13px;cursor:pointer;text-align:center;}
+ .lbl:hover{border-color:var(--acc2);color:var(--txt);} input[type=file]{display:none;}
+ .gen{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px;}
+ .gen input{width:74px;background:#0f1117;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px;font-size:16px;text-align:center;}
+ .bar{height:8px;background:#0f1117;border-radius:6px;overflow:hidden;flex:1;min-width:140px;} .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s;}
+ .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;}
+ .vid{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+ .vid video{width:100%;background:#000;aspect-ratio:9/16;object-fit:cover;}
+ .vid .meta{padding:9px 11px;font-size:11px;color:var(--sub);line-height:1.5;}
+ .vid .acts{display:flex;gap:6px;padding:0 11px 11px;flex-wrap:wrap;}
+ .vid .acts .btn{padding:6px 9px;font-size:12px;} a.dl{color:var(--acc2);text-decoration:none;font-weight:600;font-size:12px;align-self:center;}
+ .err{color:#ff6b6b;font-size:13px;white-space:pre-wrap;margin:8px 0;}
+ .edit{border-top:1px solid var(--line);padding:11px;font-size:12px;}
+ .edit label{display:block;color:var(--sub);margin:6px 0 2px;}
+ .edit select{width:100%;background:#0f1117;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px;font-size:12px;}
+ .midrow{display:flex;gap:4px;align-items:center;margin:3px 0;}
+ .midrow select{flex:1;} .midrow button{background:var(--line);color:var(--txt);border:0;border-radius:6px;padding:4px 7px;cursor:pointer;font-size:12px;}
+</style></head><body>
+ <h1>🎬 矩阵混剪工具</h1>
+ <div class="sub">上传素材 → 一键混剪 → 每条可重生成 / 调配方 / 导出剪映精修</div>
+ <div class="gen" style="margin-bottom:16px">
+   <span>📦 整包上传</span>
+   <label class="lbl" style="flex:1;min-width:260px;margin:0">📁 选择整个素材文件夹上传（自动识别 开头/中部/结尾/bgm 子文件夹）
+     <input type="file" id="folderup" webkitdirectory directory multiple onchange="uploadFolder(this)"></label>
+   <span id="folderupstat" style="color:var(--sub);font-size:12px"></span>
+ </div>
+ <div class="gen" id="folderbar" style="margin-bottom:16px">
+   <span>📁 素材文件夹</span>
+   <input id="root" style="flex:1;min-width:260px;width:auto;text-align:left" placeholder="点"浏览"选择，或手填路径；其下需有 开头/中部/结尾/bgm 子文件夹">
+   <button class="btn ghost" onclick="openBrowse()">📂 浏览…</button>
+   <button class="btn" onclick="applyRoot()">应用并扫描</button>
+   <span style="color:var(--sub);font-size:12px">素材不上传，直接读此文件夹</span>
+ </div>
+ <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;">
+   <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:580px;margin:7vh auto;padding:18px;max-height:78vh;display:flex;flex-direction:column">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>选择素材文件夹</b><button class="btn ghost" onclick="closeBrowse()">✕</button></div>
+     <div id="curpath" style="font-size:12px;color:var(--sub);word-break:break-all;margin-bottom:8px"></div>
+     <div id="dirlist" style="flex:1;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px;min-height:200px"></div>
+     <div id="cathint" style="font-size:13px;margin:10px 0"></div>
+     <button class="btn" onclick="chooseHere()">✅ 选用当前文件夹</button>
+   </div>
+ </div>
+ <div class="grid" id="cards"></div>
+ <div class="gen">
+   <span>生成数量</span><input id="count" type="number" value="10" min="1" max="100">
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer"><input type="checkbox" id="kp" checked> 🎵卡点(有BGM时)</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer"><input type="checkbox" id="cap" checked> 💬字幕</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px">相似度上限<input id="thr" type="number" value="60" min="10" max="100" style="width:58px">%</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px">画幅
+     <select id="orient" style="background:#0f1117;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px"><option value="vertical">竖屏9:16</option><option value="horizontal">横屏16:9</option></select></label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px">去重
+     <select id="strength" style="background:#0f1117;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px"><option value="light">轻</option><option value="medium" selected>中</option><option value="strong">强</option></select></label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px">中部<input id="mmin" type="number" value="1" min="1" max="20" style="width:46px">~<input id="mmax" type="number" value="6" min="1" max="20" style="width:46px">段</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer"><input type="checkbox" id="ppclean" checked> 🧹去头尾留空/黑屏</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer"><input type="checkbox" id="ppmotion"> 去开头杂乱(运动检测)</label>
+   <label style="display:flex;align-items:center;gap:5px;font-size:14px">跳过开头<input id="ppskip" type="number" value="0" min="0" max="5" step="0.5" style="width:48px">秒</label>
+   <button class="btn big" id="go" onclick="generate()">开始混剪</button>
+   <div class="bar"><i id="bar"></i></div><span id="stat" style="color:var(--sub);font-size:13px;">就绪</span>
+ </div>
+ <div class="err" id="err"></div>
+ <div id="report" style="font-size:13px;color:var(--sub);margin-bottom:14px;"></div>
+ <h3 style="margin-bottom:12px;">成片</h3>
+ <div class="results" id="results"></div>
+<script>
+const CATS=[["hook","开头(钩子)"],["show","展示(快切)"],["mid","中部(空镜)"],["end","结尾(CTA)"],["bgm","BGM"]];
+let MAT={};
+async function loadMaterials(){
+  MAT=await (await fetch('/api/materials')).json();
+  document.getElementById('cards').innerHTML=CATS.map(([k,name])=>`
+   <div class="card"><h3>${name}<span class="cnt">${(MAT[k]||[]).length}</span></h3>
+   <label class="lbl">+ 上传<input type="file" multiple onchange="upload('${k}',this)"></label>
+   <div class="files">${(MAT[k]||[]).map(f=>'· '+f).join('<br>')||'（空）'}</div>
+   <button class="btn ghost" onclick="clearCat('${k}')">清空</button></div>`).join('');
+}
+async function upload(k,inp){if(!inp.files.length)return;const fd=new FormData();for(const f of inp.files)fd.append('files',f);
+  await fetch('/api/upload/'+k,{method:'POST',body:fd});loadMaterials();}
+async function clearCat(k){if(confirm('清空该类素材？')){await fetch('/api/clear/'+k,{method:'POST'});loadMaterials();}}
+async function uploadFolder(inp){
+  if(!inp.files.length)return;
+  const fd=new FormData();
+  for(const f of inp.files){ fd.append('files', f, f.webkitRelativePath||f.name); }
+  document.getElementById('folderupstat').textContent='上传识别中…（'+inp.files.length+' 个文件，请稍候）';
+  const r=await fetch('/api/upload_folder',{method:'POST',body:fd});
+  const c=await r.json();
+  document.getElementById('folderupstat').textContent=
+    `✅ 已识别：开头${c['开头']} 中部${c['中部']} 结尾${c['结尾']} BGM${c['bgm']}`+(c['未识别']?` 未识别${c['未识别']}`:'');
+  loadMaterials();
+}
+
+let timer=null;
+async function generate(){document.getElementById('err').textContent='';
+  const count=+document.getElementById('count').value;
+  const kapoint=document.getElementById('kp').checked;
+  const threshold=(+document.getElementById('thr').value)/100;
+  const captions=document.getElementById('cap').checked;
+  const orient=document.getElementById('orient').value;
+  const strength=document.getElementById('strength').value;
+  const mid_min=+document.getElementById('mmin').value, mid_max=+document.getElementById('mmax').value;
+  const clean=document.getElementById('ppclean').checked;
+  const pp={enabled:clean, silence:clean, black:clean, motion:document.getElementById('ppmotion').checked, skip:+document.getElementById('ppskip').value};
+  document.getElementById('report').textContent='';
+  const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({count,kapoint,threshold,captions,orient,strength,mid_min,mid_max,pp})});
+  if(r.status!==200){document.getElementById('err').textContent=(await r.json()).error;return;}
+  document.getElementById('go').disabled=true;timer=setInterval(poll,1000);poll();}
+async function poll(){const s=await (await fetch('/api/status')).json();
+  const pct=s.total?Math.round(s.done/s.total*100):0;
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('stat').textContent=s.running?`生成中 ${s.done}/${s.total}`:(s.error?'出错':`完成 ${s.done}/${s.total}`);
+  if(s.error)document.getElementById('err').textContent=s.error;
+  renderResults(s.items);
+  if(!s.running){clearInterval(timer);document.getElementById('go').disabled=false;showReport();}}
+async function showReport(){
+  const rep=await (await fetch('/api/report')).json();
+  if(!rep||!rep.count){document.getElementById('report').textContent='';return;}
+  const pairs=(rep.over||[]).map(p=>`#${p.a}↔#${p.b}(${Math.round(p.sim*100)}%)`).join('，');
+  document.getElementById('report').innerHTML=
+    `📊 批内相似度（自家组合度量，非平台判重）：最高 <b style="color:var(--acc)">${Math.round(rep.max_sim*100)}%</b>，上限 ${Math.round(rep.threshold*100)}%。`
+    +(rep.over.length?` ⚠️ 超上限 ${rep.over.length} 对：${pairs}（素材太少导致，建议加素材或调高上限）`:` ✅ 全部低于上限。`);
+}
+
+function idxOf(f){return parseInt(f.match(/matrix_(\d+)/)[1]);}
+function renderResults(items){
+  document.getElementById('results').innerHTML=(items||[]).map(f=>{const i=idxOf(f);return `
+   <div class="vid" id="vid${i}">
+     <video src="/output/${f}?t=${Date.now()}" controls preload="metadata"></video>
+     <div class="meta" id="meta${i}">加载配方…</div>
+     <div class="acts">
+       <button class="btn" onclick="reroll(${i})">🔄重生成</button>
+       <button class="btn ghost" onclick="toggleEdit(${i})">✏️调配方</button>
+       <button class="btn ghost" onclick="toggleSegEdit(${i})">✂️段级编辑</button>
+       <a class="dl" href="/output/${f}" download>下载</a>
+     </div>
+     <div id="edit${i}"></div>
+     <div id="segedit${i}"></div>
+   </div>`;}).join('');
+  (items||[]).forEach(f=>showRecipe(idxOf(f)));
+}
+async function showRecipe(i){
+  const r=await fetch('/api/recipe/'+i); if(r.status!==200)return;
+  const v=await r.json();
+  document.getElementById('meta'+i).innerHTML=
+    `开头: ${v.hook}(${(v.hook_clips||[]).length}片)<br>展示快切×${(v.show||[]).length}<br>中部×${v.mids.length}: ${v.mids.map(m=>m.name).join(', ')}<br>结尾: ${v.ending}(${(v.ending_clips||[]).length}片)<br>BGM: ${v.bgm||'无'} ｜ ${v.kapoint?'🎵卡点':'变速'+v.params.spd}`;
+  document.getElementById('vid'+i).dataset.recipe=JSON.stringify(v);
+}
+async function reroll(i){setBusy(i,'重新生成中…');
+  const r=await fetch('/api/regenerate/'+i,{method:'POST'});
+  if(r.status!==200){alert((await r.json()).error);return;} refreshVid(i);}
+function setBusy(i,t){document.getElementById('meta'+i).textContent=t;}
+function refreshVid(i){const v=document.querySelector('#vid'+i+' video');
+  v.src=`/output/matrix_${String(i).padStart(2,'0')}.mp4?t=`+Date.now();showRecipe(i);
+  const e=document.getElementById('edit'+i);if(e)e.innerHTML='';}
+
+function opt(list,sel){return list.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');}
+function toggleEdit(i){
+  const box=document.getElementById('edit'+i);
+  if(box.innerHTML){box.innerHTML='';return;}
+  const v=JSON.parse(document.getElementById('vid'+i).dataset.recipe);
+  box.innerHTML=`<div class="edit">
+    <label>开头</label><select id="h${i}">${opt(MAT.hook,v.hook)}</select>
+    <label>结尾</label><select id="e${i}">${opt(MAT.end,v.ending)}</select>
+    <label>BGM</label><select id="b${i}"><option value="">无</option>${opt(MAT.bgm,v.bgm)}</select>
+    <label>中部段（顺序即播放顺序）</label><div id="mids${i}"></div>
+    <button class="btn ghost" style="margin:6px 0" onclick="addMid(${i})">+ 加一段</button>
+    <button class="btn ghost" style="margin:6px 0" onclick="reshuffle(${i})">🎲重洗中部</button>
+    <div style="margin-top:8px"><button class="btn" onclick="saveEdit(${i})">保存并重渲染</button></div>
+   </div>`;
+  renderMids(i, v.mids);
+}
+function renderMids(i, mids){
+  document.getElementById('mids'+i).innerHTML=mids.map((m,j)=>`
+   <div class="midrow"><select data-len="${m.len}" data-start="${m.start}">${opt(MAT.mid,m.name)}</select>
+    <button onclick="moveMid(${i},${j},-1)">↑</button><button onclick="moveMid(${i},${j},1)">↓</button>
+    <button onclick="delMid(${i},${j})">✕</button></div>`).join('');
+}
+function curMids(i){return [...document.querySelectorAll('#mids'+i+' .midrow select')].map(s=>({name:s.value,start:+s.dataset.start||0,len:+s.dataset.len||3.5}));}
+function addMid(i){const m=curMids(i);m.push({name:MAT.mid[0],start:0,len:3.5});renderMids(i,m);}
+function delMid(i,j){const m=curMids(i);m.splice(j,1);renderMids(i,m);}
+function moveMid(i,j,d){const m=curMids(i);const t=j+d;if(t<0||t>=m.length)return;[m[j],m[t]]=[m[t],m[j]];renderMids(i,m);}
+function reshuffle(i){const m=curMids(i);for(let k=m.length-1;k>0;k--){const r=Math.floor(Math.random()*(k+1));[m[k],m[r]]=[m[r],m[k]];}renderMids(i,m);}
+async function saveEdit(i){
+  const v=JSON.parse(document.getElementById('vid'+i).dataset.recipe);
+  const view={hook:document.getElementById('h'+i).value,ending:document.getElementById('e'+i).value,
+    bgm:document.getElementById('b'+i).value||null,mids:curMids(i),params:v.params};
+  if(!view.mids.length){alert('至少留一段中部');return;}
+  setBusy(i,'重新渲染中…');
+  const r=await fetch('/api/update/'+i,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(view)});
+  if(r.status!==200){alert((await r.json()).error);return;} refreshVid(i);
+}
+let BPATH='';
+function openBrowse(){document.getElementById('modal').style.display='block';nav(document.getElementById('root').value||'');}
+function closeBrowse(){document.getElementById('modal').style.display='none';}
+function browseRow(label,full){const el=document.createElement('div');el.textContent=label;
+  el.style.cssText='cursor:pointer;padding:7px 9px;border-radius:6px;font-size:13px';
+  el.onmouseover=()=>el.style.background='#0f1117';el.onmouseout=()=>el.style.background='';
+  el.onclick=()=>nav(full);return el;}
+async function nav(p){
+  const d=await (await fetch('/api/browse?path='+encodeURIComponent(p))).json();
+  BPATH=d.path; document.getElementById('curpath').textContent='当前：'+d.path;
+  const list=document.getElementById('dirlist'); list.innerHTML='';
+  list.appendChild(browseRow('📁 .. (上一级)', d.parent));
+  for(const x of d.dirs){list.appendChild(browseRow('📁 '+x, d.path.replace(/[\/\\]+$/,'')+'/'+x));}
+  if(!d.dirs.length)list.appendChild(document.createTextNode('（无子文件夹）'));
+  document.getElementById('cathint').innerHTML=d.has_cats
+    ?'✅ 此文件夹含 开头/中部/结尾，可直接选用'
+    :'⚠️ 此文件夹下没有 开头/中部/结尾 子文件夹（选用后请确保建好这几个子文件夹）';
+}
+async function chooseHere(){
+  const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:BPATH})});
+  if(r.status!==200){alert((await r.json()).error);return;}
+  document.getElementById('root').value=BPATH;closeBrowse();loadMaterials();
+}
+async function loadConfig(){const c=await (await fetch('/api/config')).json();document.getElementById('root').value=c.root;}
+async function applyRoot(){const root=document.getElementById('root').value;
+  const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root})});
+  if(r.status!==200){alert((await r.json()).error);return;} loadMaterials();alert('已切换素材文件夹');}
+async function initMode(){
+  const m=await (await fetch('/api/mode')).json();
+  if(m.share){ document.getElementById('folderbar').style.display='none'; }  // 分享模式藏文件夹栏，编导只能上传
+  else { loadConfig(); }
+}
+// ---- 段级编辑 ----
+const ROLES={hook:'开头',show:'快闪',mid:'中部',ending:'结尾'};
+async function toggleSegEdit(i){
+  const box=document.getElementById('segedit'+i);
+  if(box.innerHTML){box.innerHTML='';return;}
+  const d=await (await fetch('/api/segments/'+i)).json();
+  if(d.error){alert(d.error);return;}
+  window['SEG'+i]={segs:d.segments,avail:d.available,head:d.head,tail:d.tail};
+  renderSegEditor(i);
+}
+const SEGPX=46, SEGCOLOR={hook:'#6c8cff',show:'#ffd400',mid:'#46c98b',ending:'#ff8f6c'};
+function renderSegEditor(i){
+  const S=window['SEG'+i];
+  const blocks=S.segs.map((s,j)=>{const w=Math.max(30,s.len*SEGPX);const dark=(s.role==='show');
+    return `<div class="seg" draggable="true" ondragstart="SEGds(event,${i},${j})" ondragover="event.preventDefault()" ondrop="SEGdrop(event,${i},${j})"
+      style="position:relative;flex:0 0 auto;width:${w}px;height:62px;background:${SEGCOLOR[s.role]||'#888'};border-radius:7px;color:${dark?'#000':'#fff'};
+      display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:700;cursor:grab;overflow:hidden;user-select:none">
+      <div onpointerdown="SEGrz(event,${i},${j},'l')" style="position:absolute;left:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:rgba(0,0,0,.25)"></div>
+      <span>${ROLES[s.role]||s.role}<br>${s.len.toFixed(1)}s</span>
+      <div onpointerdown="SEGrz(event,${i},${j},'r')" style="position:absolute;right:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:rgba(0,0,0,.25)"></div>
+      <div onclick="SEGdel(${i},${j})" style="position:absolute;top:1px;right:11px;font-size:10px;cursor:pointer;opacity:.8">✕</div>
+    </div>`;}).join('');
+  document.getElementById('segedit'+i).innerHTML=`<div class="edit">
+    <div style="color:var(--sub);margin-bottom:6px">🖐 拖色块两端=裁时长 ｜ 拖色块=换顺序 ｜ ✕=删 （蓝开头·黄快闪·绿中部·橙结尾）</div>
+    <div style="display:flex;gap:4px;overflow-x:auto;padding:6px;background:#0f1117;border-radius:8px">${blocks}</div>
+    <div style="margin:8px 0"><select id="addrole${i}">${Object.keys(ROLES).map(r=>`<option value="${r}">${ROLES[r]}</option>`).join('')}</select>
+      <button class="btn ghost" onclick="SEGadd(${i})">+ 加段</button></div>
+    <label>整条裁头(秒)</label><input type="number" step="0.1" id="seghead${i}" value="${S.head||0}" style="width:56px">
+    <label style="margin-left:8px">裁尾(秒)</label><input type="number" step="0.1" id="segtail${i}" value="${S.tail||0}" style="width:56px">
+    <div style="margin-top:8px"><button class="btn" onclick="SEGsave(${i})">保存并重渲染</button>
+      <span style="color:var(--sub);font-size:11px">（段级编辑后此条不自动加字幕）</span></div></div>`;
+}
+let SEGdrag=null;
+function SEGds(e,i,j){SEGdrag={i,j};}
+function SEGdrop(e,i,j){e.preventDefault();if(!SEGdrag||SEGdrag.i!==i)return;const a=window['SEG'+i].segs;const[m]=a.splice(SEGdrag.j,1);a.splice(j,0,m);SEGdrag=null;renderSegEditor(i);}
+function SEGrz(e,i,j,side){
+  e.preventDefault();e.stopPropagation();
+  const s=window['SEG'+i].segs[j], x0=e.clientX, len0=s.len, st0=s.start;
+  function mv(ev){let d=(ev.clientX-x0)/SEGPX;
+    if(side==='r'){s.len=Math.max(0.3,+(len0+d).toFixed(2));}
+    else{d=Math.min(d,len0-0.3);s.start=Math.max(0,+(st0+d).toFixed(2));s.len=Math.max(0.3,+(len0-d).toFixed(2));}
+    renderSegEditor(i);}
+  function up(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);}
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+}
+function SEGdel(i,j){if(window['SEG'+i].segs.length<=1){alert('至少留一段');return;}window['SEG'+i].segs.splice(j,1);renderSegEditor(i);}
+function SEGadd(i){const role=document.getElementById('addrole'+i).value,av=window['SEG'+i].avail[role]||[];
+  if(!av.length){alert('该类没素材');return;}
+  window['SEG'+i].segs.push({role,name:av[0],start:0,len:role==='show'?0.6:3,mute:role==='show'});renderSegEditor(i);}
+async function SEGsave(i){const S=window['SEG'+i];
+  const head=+document.getElementById('seghead'+i).value,tail=+document.getElementById('segtail'+i).value;
+  setBusy(i,'段级重渲染中…');
+  const r=await fetch('/api/render_segments/'+i,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({segments:S.segs,head,tail})});
+  if(r.status!==200){alert((await r.json()).error);return;}
+  document.getElementById('segedit'+i).innerHTML='';refreshVid(i);
+}
+initMode();loadMaterials();
+</script></body></html>
